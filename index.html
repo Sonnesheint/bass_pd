@@ -1,0 +1,1852 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Trener basu</title>
+<meta name="description" content="Ćwiczenie rozpoznawania dźwięków na gryfie basu 4-strunowego">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1a18" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Trener basu">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #f5f4f0; --surface: #fff; --surface-2: #eeece6; --border: #d8d6ce; --line: #e0ded6;
+    --text: #1a1a18; --muted: #7a7870; --accent: #1D9E75; --accent-ink: #fff;
+    --ok-bg: #d4f5e3; --ok: #0f7a49; --bad-bg: #fde0e0; --bad: #b83232;
+    --warn: #d99520;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18; --surface: #242422; --surface-2: #2c2c2a; --border: #444; --line: #3a3a38;
+      --text: #e8e6e0; --muted: #8e8c86; --accent: #2bb88a; --accent-ink: #0d1f18;
+      --ok-bg: #164d35; --ok: #5ee39a; --bad-bg: #4d1616; --bad: #f88; --warn: #e8b04a;
+    }
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column;
+    height: 100dvh;
+    padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) 0 max(0.75rem, env(safe-area-inset-left));
+    touch-action: manipulation;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+  input { user-select: text; -webkit-user-select: text; }
+
+  #app { flex: 1; display: flex; flex-direction: column; min-height: 0; max-width: 480px; width: 100%; margin: 0 auto; }
+  .screen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .screen.hidden { display: none; }
+  .scroll { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: 1rem; }
+
+  /* ---------- Ćwiczenie ---------- */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 0.6rem; flex: 0 0 auto; }
+  .stat { background: var(--surface-2); border-radius: 10px; padding: 0.45rem 0.25rem; text-align: center; }
+  .stat-label { font-size: 10px; color: var(--muted); margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .stat-value { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+  .timer-bar-wrap { height: 6px; background: var(--surface-2); border-radius: 3px; margin-bottom: 0.6rem; overflow: hidden; flex: 0 0 auto; }
+  #timerBar { height: 100%; width: 100%; background: var(--accent); }
+
+  .position-wrap {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+    flex: 1 1 auto; min-height: 90px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    margin-bottom: 0.6rem; position: relative;
+  }
+  #qCode { font-size: clamp(56px, 18vw, 88px); font-weight: 750; letter-spacing: 1px; font-variant-numeric: tabular-nums; line-height: 1; }
+  #qHint { font-size: 13px; color: var(--muted); margin-top: 0.5rem; min-height: 1.2em; }
+
+  /* przełącznik Kod / Gryf */
+  .view-toggle {
+    position: absolute; top: 8px; right: 8px; z-index: 2;
+    display: flex; background: var(--surface-2); border-radius: 999px; padding: 3px;
+  }
+  .view-toggle button {
+    border: none; background: none; border-radius: 999px; min-height: 34px; min-width: 52px; padding: 0 0.7rem;
+    font-size: 13px; font-weight: 650; color: var(--muted);
+  }
+  .view-toggle button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
+
+  /* podstrunnica */
+  .neck-host { position: absolute; inset: 0; display: none; }
+  .neck-host svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .position-wrap.neck-mode .neck-host { display: block; }
+  .position-wrap.neck-mode #qCode, .position-wrap.neck-mode #qHint { display: none; }
+  .nk-name { fill: var(--muted); font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+  .nk-mark { fill: var(--accent); stroke: #fff; stroke-width: 2.5; }
+  .nk-mark.ok { fill: #1f9d5c; }
+  .nk-mark.bad { fill: #d03c3c; }
+  .nk-pulse { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0.6; transform-box: fill-box; transform-origin: center; animation: nkpulse 1.2s ease-out infinite; }
+  @keyframes nkpulse { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.9); opacity: 0; } }
+  .nk-code { fill: var(--text); font-weight: 750; dominant-baseline: central; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  .nk-label { fill: #fff; font-weight: 750; text-anchor: middle; dominant-baseline: central; }
+
+  .feedback {
+    flex: 0 0 auto; border-radius: 10px; padding: 0.6rem; text-align: center;
+    font-size: 15px; margin-bottom: 0.6rem; min-height: 2.6rem; display: flex; align-items: center; justify-content: center;
+  }
+  .feedback { flex-direction: column; gap: 2px; line-height: 1.3; }
+  .feedback .sub { font-size: 0.86em; font-weight: 500; opacity: 0.95; }
+  .feedback.idle { background: var(--surface-2); color: var(--muted); }
+  .feedback.correct { background: var(--ok-bg); color: var(--ok); font-weight: 650; }
+  .feedback.wrong { background: var(--bad-bg); color: var(--bad); font-weight: 650; }
+
+  .answer-row { display: flex; gap: 6px; margin-bottom: 0.6rem; flex: 0 0 auto; }
+  #answerInput {
+    flex: 1; min-width: 0; font-size: 18px; text-align: center; font-weight: 600; letter-spacing: 1px;
+    border: 1px solid var(--border); border-radius: 10px; padding: 0.55rem; background: var(--surface); color: inherit;
+  }
+  #answerInput::placeholder { font-weight: 400; font-size: 15px; letter-spacing: 0; color: var(--muted); }
+  #answerInput:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .check-btn { border: none; border-radius: 10px; padding: 0 1.2rem; background: var(--accent); color: var(--accent-ink); font-size: 15px; font-weight: 650; }
+
+  .note-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; flex: 0 0 auto; margin-bottom: 0.6rem; }
+  .note-btn {
+    border: 1px solid var(--border); border-radius: 10px; min-height: 52px; background: var(--surface);
+    font-size: 17px; font-weight: 650; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
+  }
+  .note-btn small { font-size: 10px; font-weight: 500; color: var(--muted); }
+  .note-btn:active { background: var(--surface-2); transform: scale(0.97); }
+  .note-btn.hit { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+  .note-btn.miss { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+
+  .next-btn {
+    flex: 0 0 auto; border: none; border-radius: 12px; min-height: 52px; background: var(--accent); color: var(--accent-ink);
+    font-size: 16px; font-weight: 700; margin-bottom: 0.5rem;
+  }
+  .next-btn:active { filter: brightness(0.92); }
+
+  /* ---------- Pasek zakładek ---------- */
+  .tabbar {
+    flex: 0 0 auto; display: flex; border-top: 1px solid var(--line); background: var(--bg);
+    margin: 0 calc(-1 * max(0.75rem, env(safe-area-inset-left)));
+    padding: 0.25rem 0 max(0.4rem, env(safe-area-inset-bottom));
+  }
+  .tab { flex: 1; text-align: center; font-size: 12px; color: var(--muted); min-height: 48px; background: none; border: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .tab svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .tab.active { color: var(--accent); font-weight: 700; }
+
+  /* ---------- Statystyki ---------- */
+  h2 { font-size: 17px; margin: 0.2rem 0 0.7rem; }
+  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin: 1.1rem 0 0.5rem; font-weight: 650; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0.75rem; }
+
+  .chart-wrap { position: relative; }
+  .chart-wrap svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart-grid { stroke: var(--line); stroke-width: 1; }
+  .chart-axis { fill: var(--muted); font-size: 10px; }
+  .chart-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart-area { fill: var(--accent); opacity: 0.10; }
+  .chart-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+  .chart-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+  .chart-tip {
+    position: absolute; top: 0; transform: translateX(-50%); pointer-events: none;
+    background: var(--text); color: var(--bg); font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; display: none;
+  }
+  .chart-note { font-size: 12px; color: var(--muted); margin-top: 0.4rem; }
+
+  .string-row { display: grid; grid-template-columns: 1.6rem 1fr 6.5rem; align-items: center; gap: 0.5rem; padding: 0.3rem 0; font-size: 13px; }
+  .string-name { font-weight: 700; font-size: 15px; }
+  .bar { height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); border-radius: 4px; }
+  .string-val { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .string-val b { color: var(--text); }
+
+  .err-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .err-chip { background: var(--bad-bg); color: var(--bad); border-radius: 999px; padding: 0.3rem 0.65rem; font-size: 13px; font-weight: 600; }
+  .err-chip span { font-weight: 400; opacity: 0.85; }
+
+  .history-row { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.1rem; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .history-row:last-child { border-bottom: none; }
+  .history-score { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .history-score span { font-weight: 400; font-size: 12px; color: var(--muted); }
+  .history-date { color: var(--muted); font-size: 11px; }
+  .history-meta { text-align: right; color: var(--muted); font-size: 11px; line-height: 1.4; }
+  .empty-msg { color: var(--muted); font-size: 13px; text-align: center; padding: 1rem 0; }
+
+  /* ---------- Ustawienia ---------- */
+  .set-row { padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
+  .set-row:last-child { border-bottom: none; }
+  .set-label { font-size: 14px; font-weight: 600; margin-bottom: 0.15rem; }
+  .set-desc { font-size: 12px; color: var(--muted); margin-bottom: 0.5rem; }
+  .seg { display: flex; gap: 4px; background: var(--surface-2); border-radius: 10px; padding: 3px; }
+  .seg button { flex: 1; border: none; background: none; border-radius: 8px; min-height: 40px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
+  .danger-btn { width: 100%; min-height: 48px; border-radius: 10px; border: 1px solid var(--bad); background: none; color: var(--bad); font-weight: 650; margin-top: 0.4rem; }
+  .ver-row { display: flex; align-items: center; gap: 0.75rem; }
+  .ver-row .set-label { flex: 1; margin: 0; }
+  .ver-row .set-desc { margin: 2px 0 0; }
+  .ghost-btn { min-height: 44px; padding: 0 1rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .ghost-btn:disabled { opacity: 0.6; }
+  .update-toast {
+    position: fixed; z-index: 50; left: 50%; transform: translate(-50%, 0);
+    top: max(0.5rem, env(safe-area-inset-top));
+    width: min(440px, calc(100vw - 1.5rem));
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.22); padding: 0.9rem 1rem;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+  .update-toast.hidden { transform: translate(-50%, -20px); opacity: 0; pointer-events: none; }
+  .update-toast .ut-title { font-weight: 700; font-size: 15px; }
+  .update-toast .ut-notes { font-size: 13px; color: var(--muted); margin: 0.25rem 0 0.7rem; line-height: 1.4; }
+  .update-toast .ut-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+  .update-toast .ut-actions button { min-height: 44px; padding: 0 1rem; border-radius: 10px; font-weight: 650; font-size: 14px; }
+  .ut-later { background: none; border: 1px solid var(--border); }
+  .ut-go { background: var(--accent); color: var(--accent-ink); border: none; }
+  .about { font-size: 12px; color: var(--muted); margin-top: 1rem; line-height: 1.5; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translate(-50%, 10px);
+    background: var(--text); color: var(--bg); padding: 0.65rem 1.15rem; border-radius: 999px;
+    font-size: 14px; font-weight: 650; opacity: 0; transition: opacity 0.25s, transform 0.25s;
+    pointer-events: none; z-index: 50; max-width: calc(100vw - 2rem); text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-height: 640px) {
+    .note-btn { min-height: 44px; }
+    .next-btn { min-height: 46px; }
+    .stats { margin-bottom: 0.4rem; }
+    #qHint { display: none; }
+  }
+
+  /* ---------- Tablet (np. Galaxy Tab A9+, ~800×1280) ---------- */
+  @media (min-width: 700px) {
+    #app { max-width: 720px; }
+    .stat-label { font-size: 12px; }
+    .stat-value { font-size: 24px; }
+    .stat { padding: 0.7rem 0.3rem; }
+    .timer-bar-wrap { height: 10px; border-radius: 5px; }
+    #qCode { font-size: 150px; }
+    #qHint { font-size: 17px; }
+    .feedback { font-size: 19px; min-height: 3.4rem; }
+    #answerInput { font-size: 22px; padding: 0.8rem; }
+    .check-btn { font-size: 18px; padding: 0 1.8rem; }
+    .note-grid { gap: 10px; }
+    .note-btn { min-height: 84px; font-size: 26px; border-radius: 14px; }
+    .note-btn small { font-size: 14px; }
+    .next-btn { min-height: 68px; font-size: 20px; border-radius: 14px; }
+    .tab { font-size: 14px; min-height: 58px; }
+    .tab svg { width: 26px; height: 26px; }
+    h2 { font-size: 22px; }
+    .chart-wrap svg { max-height: 300px; }
+  }
+
+  /* ---------- Poziomo (telefon obrócony, tablet poziomo): dwie kolumny ---------- */
+  @media (orientation: landscape) and (min-width: 600px) {
+    #app { max-width: 1200px; }
+    .trainlike:not(.hidden) {
+      display: grid; column-gap: 1rem;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto auto 1fr auto;
+    }
+    .trainlike .stats        { grid-column: 1; grid-row: 1; }
+    .trainlike .timer-bar-wrap { grid-column: 1; grid-row: 2; }
+    .trainlike .position-wrap { grid-column: 1; grid-row: 3; min-height: 0; }
+    .trainlike .feedback     { grid-column: 1; grid-row: 4; }
+    .trainlike .answer-row   { grid-column: 2; grid-row: 1; }
+    .trainlike .note-grid    { grid-column: 2; grid-row: 2 / 4; align-content: center; }
+    .trainlike .next-btn     { grid-column: 2; grid-row: 4; }
+    .note-grid { grid-template-columns: repeat(4, 1fr); }
+    #statsScreen, #settingsScreen { max-width: 720px; width: 100%; margin: 0 auto; }
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    /* telefon poziomo — mało wysokości */
+    .stats { margin-bottom: 0.3rem; }
+    .stat { padding: 0.2rem; }
+    .stat-label { display: none; }
+    .position-wrap { margin-bottom: 0.3rem; }
+    #qCode { font-size: 56px; }
+    .feedback { min-height: 2.2rem; padding: 0.3rem; margin-bottom: 0.3rem; font-size: 13px; }
+    .note-btn { min-height: 40px; font-size: 15px; }
+    .note-grid { grid-template-columns: repeat(6, 1fr); gap: 4px; }
+    .next-btn { min-height: 40px; margin-bottom: 0.3rem; }
+    .tab { min-height: 38px; flex-direction: row; gap: 6px; }
+    .tab svg { width: 18px; height: 18px; }
+    .answer-row { margin-bottom: 0.3rem; }
+    #answerInput { padding: 0.35rem; font-size: 15px; }
+  }
+  /* ---------- Interwały ---------- */
+  #iFeedback { min-height: 3.9rem; }
+  .hint-btn {
+    position: absolute; top: 8px; right: 8px; z-index: 3; border: 1px solid var(--border); background: var(--surface);
+    border-radius: 999px; min-height: 36px; padding: 0 0.8rem; font-size: 13px; font-weight: 650; color: var(--muted);
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .hint-btn.on { color: var(--text); border-color: var(--text); }
+  .hint-tip {
+    position: absolute; top: 52px; right: 8px; z-index: 3; max-width: min(300px, calc(100% - 16px));
+    background: var(--text); color: var(--bg); font-size: 14px; font-weight: 600; line-height: 1.35;
+    padding: 0.6rem 0.8rem; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+  }
+  .hint-tip::before {
+    content: ''; position: absolute; top: -6px; right: 22px; width: 12px; height: 12px;
+    background: var(--text); transform: rotate(45deg); border-radius: 2px;
+  }
+  .hint-tip[hidden], .hint-btn[hidden] { display: none; }
+  #intWrap.has-hint .int-legend { max-width: calc(100% - 140px); }
+  @media (min-width: 700px) { .hint-btn { font-size: 15px; min-height: 40px; } .hint-tip { font-size: 16px; top: 56px; } }
+  @media (min-width: 700px) { #iFeedback { min-height: 4.9rem; } }
+  .int-legend {
+    position: absolute; top: 10px; left: 12px; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px 10px;
+    font-size: 12px; font-weight: 650; color: var(--muted); max-width: calc(100% - 24px);
+  }
+  .int-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .idot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+  .idot.ring { background: transparent !important; border: 3px solid; }
+  .int-row { display: grid; grid-template-columns: 2.4rem 1fr 5.5rem 3rem; align-items: center; gap: 0.5rem; padding: 0.3rem 0; font-size: 13px; }
+  .int-row .sym { display: flex; align-items: center; gap: 5px; font-weight: 750; }
+  .int-row .nm { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .int-row .string-val { text-align: right; }
+  .stats-mode { margin-bottom: 0.4rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button {
+    border: 1px solid var(--border); background: var(--surface); border-radius: 999px; min-height: 40px; padding: 0 0.8rem;
+    font-size: 13px; font-weight: 650; color: var(--muted); display: inline-flex; align-items: center; gap: 6px;
+  }
+  .chips button.on { color: var(--text); border-color: var(--text); }
+  .chips button:not(.on) .idot { opacity: 0.35; }
+  @media (min-width: 700px) { .int-legend { font-size: 14px; } .idot { width: 14px; height: 14px; } }
+  @media (orientation: landscape) and (max-height: 500px) { .int-legend { display: none; } }
+
+  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } .nk-pulse { animation: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== Ćwiczenie ===== -->
+  <section id="trainScreen" class="screen trainlike">
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Trafienia</div><div class="stat-value" id="statScore">0/0</div></div>
+      <div class="stat"><div class="stat-label">Celność</div><div class="stat-value" id="statAcc">–</div></div>
+      <div class="stat"><div class="stat-label">Seria</div><div class="stat-value" id="statStreak">0</div></div>
+      <div class="stat"><div class="stat-label">Rekord</div><div class="stat-value" id="statBest">0</div></div>
+    </div>
+
+    <div class="timer-bar-wrap"><div id="timerBar"></div></div>
+
+    <div class="position-wrap">
+      <div id="qCode">—</div>
+      <div id="qHint"></div>
+      <div id="neck" class="neck-host" role="img" aria-label="Podstrunnica z zaznaczoną pozycją"></div>
+      <div class="view-toggle" id="viewToggle" role="group" aria-label="Widok pytania">
+        <button data-v="code">Kod</button><button data-v="neck">Gryf</button>
+      </div>
+    </div>
+
+    <div class="feedback idle" id="feedback">Podaj dźwięk</div>
+
+    <div class="answer-row">
+      <input type="text" id="answerInput" placeholder="wpisz, np. C# albo Eb" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Nazwa dźwięku">
+      <button class="check-btn" id="checkBtn">OK</button>
+    </div>
+
+    <div class="note-grid" id="noteGrid"></div>
+
+    <button class="next-btn" id="nextBtn">Następny dźwięk</button>
+  </section>
+
+  <!-- ===== Interwały ===== -->
+  <section id="intScreen" class="screen trainlike hidden">
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Trafienia</div><div class="stat-value" id="iStatScore">0/0</div></div>
+      <div class="stat"><div class="stat-label">Celność</div><div class="stat-value" id="iStatAcc">–</div></div>
+      <div class="stat"><div class="stat-label">Seria</div><div class="stat-value" id="iStatStreak">0</div></div>
+      <div class="stat"><div class="stat-label">Rekord</div><div class="stat-value" id="iStatBest">0</div></div>
+    </div>
+    <div class="timer-bar-wrap"><div id="iTimerBar" style="height:100%;width:100%;background:var(--accent)"></div></div>
+    <div class="position-wrap neck-mode" id="intWrap">
+      <div class="int-legend" id="intLegend"></div>
+      <button class="hint-btn" id="hintBtn" aria-expanded="false" aria-controls="hintTip">💡 Podpowiedź</button>
+      <div class="hint-tip" id="hintTip" role="tooltip" hidden></div>
+      <div id="intNeckHost" class="neck-host" role="img" aria-label="Podstrunnica z prymą i interwałem"></div>
+    </div>
+    <div class="feedback idle" id="iFeedback">Jaki to dźwięk?</div>
+    <div class="note-grid" id="iNoteGrid"></div>
+    <button class="next-btn" id="iNextBtn">Następny interwał</button>
+  </section>
+
+  <!-- ===== Statystyki ===== -->
+  <section id="statsScreen" class="screen hidden scroll">
+    <h2>Statystyki</h2>
+    <div class="seg stats-mode" id="statsMode">
+      <button data-v="notes" class="on">Dźwięki</button><button data-v="int">Interwały</button>
+    </div>
+    <div class="stats" id="lifeTiles"></div>
+
+    <h3>Celność w kolejnych sesjach</h3>
+    <div class="card"><div id="chart"></div></div>
+
+    <h3 id="hPer">Celność per struna</h3>
+    <div class="card" id="perString"></div>
+
+    <h3 id="hErr">Ostatnie błędy</h3>
+    <div class="card" id="recentErrors"></div>
+
+    <h3>Historia sesji</h3>
+    <div class="card" id="historyList"></div>
+  </section>
+
+  <!-- ===== Ustawienia ===== -->
+  <section id="settingsScreen" class="screen hidden scroll">
+    <h2>Ustawienia</h2>
+    <div class="card">
+      <div class="set-row">
+        <div class="set-label">Czas na odpowiedź</div>
+        <div class="set-desc">Pasek czasu zmienia kolor z zielonego na czerwony.</div>
+        <div class="seg" data-setting="timeLimit">
+          <button data-v="3000">3 s</button><button data-v="5000">5 s</button><button data-v="8000">8 s</button><button data-v="0">bez limitu</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-label">Widok pytania</div>
+        <div class="set-desc">Kod (np. „A15”) — gryf wyobrażasz sobie w głowie. Gryf — pozycja zaznaczona na podstrunnicy, z kodem pod spodem. Przełącznik jest też w rogu karty z pytaniem.</div>
+        <div class="seg" data-setting="view">
+          <button data-v="code">Kod</button><button data-v="neck">Gryf</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-label">Wygląd gryfu</div>
+        <div class="set-desc">Dotyczy widoku „Gryf”. Perspektywa: gryf zwęża się w stronę siodełka, jak widziany z pozycji grającego.</div>
+        <div class="seg" data-setting="neckStyle">
+          <button data-v="flat">na wprost</button><button data-v="taper">perspektywa</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-label">Zakres progów</div>
+        <div class="set-desc">Najwyższy losowany próg (0 = pusta struna).</div>
+        <div class="seg" data-setting="maxFret">
+          <button data-v="12">0–12</button><button data-v="17">0–17</button><button data-v="19">0–19</button><button data-v="21">0–21</button><button data-v="24">0–24</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-label">Następny dźwięk</div>
+        <div class="set-desc">Automatycznie przechodź dalej po odpowiedzi.</div>
+        <div class="seg" data-setting="autoNext">
+          <button data-v="1">automatycznie</button><button data-v="0">ręcznie</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-label">Notacja</div>
+        <div class="set-desc">Polska: H zamiast B, a „B” oznacza B♭ (A#). Działa też wpisywanie cis, es, fis…</div>
+        <div class="seg" data-setting="notation">
+          <button data-v="intl">C D E … A B</button><button data-v="pl">C D E … A H</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-label">Dźwięk po trafieniu</div>
+        <div class="set-desc">Ćwiczenie: trafiony dźwięk na wysokości tej pozycji. Interwały: pryma, potem drugi dźwięk, na koniec oba razem.</div>
+        <div class="seg" data-setting="sound">
+          <button data-v="1">włączony</button><button data-v="0">wyłączony</button>
+        </div>
+        <div class="seg" data-setting="timbre" style="margin-top:6px">
+          <button data-v="piano">fortepian</button><button data-v="synth">bas (synteza)</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-label">Wibracje</div>
+        <div class="set-desc">Krótka wibracja przy błędzie i końcu czasu.</div>
+        <div class="seg" data-setting="vibrate">
+          <button data-v="1">włączone</button><button data-v="0">wyłączone</button>
+        </div>
+      </div>
+    </div>
+
+    <h3>Interwały</h3>
+    <div class="card">
+      <div class="set-row">
+        <div class="set-label">Kierunek</div>
+        <div class="set-desc">W górę: kwinta ↑ od C to G. W dół: kwinta ↓ od C to F — ten sam dźwięk co kwarta w górę.</div>
+        <div class="seg" data-setting="intDir">
+          <button data-v="up">w górę ↑</button><button data-v="down">w dół ↓</button><button data-v="mix">mieszane</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-label">Poziom trudności</div>
+        <div class="set-desc">Łatwy: pryma podana jako dźwięk — „Tercja wielka ↑ od H”. Trudny: pryma podana jako pozycja — „… od G4”, więc najpierw trzeba wiedzieć, jaki to dźwięk.</div>
+        <div class="seg" data-setting="intRoot">
+          <button data-v="name">łatwy</button><button data-v="pos">trudny</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-label">Podpowiedź</div>
+        <div class="set-desc">Przycisk na karcie pytania: pokazuje, ile półtonów ma interwał.</div>
+        <div class="seg" data-setting="intHint">
+          <button data-v="1">pokazuj</button><button data-v="0">ukryj</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-label">Ćwiczone interwały</div>
+        <div class="set-desc">Pełna kropka: czyste i wielkie. Obwódka: małe i zwiększone. Czas na odpowiedź jest dwa razy dłuższy niż przy dźwiękach.</div>
+        <div class="chips" id="famChips"></div>
+      </div>
+    </div>
+
+    <h3>Aplikacja</h3>
+    <div class="card">
+      <div class="ver-row">
+        <div class="set-label">Wersja <span id="appVersion"></span><div class="set-desc" id="updStatus">Aktualizacje sprawdzają się same przy każdym otwarciu.</div></div>
+        <button class="ghost-btn" id="checkUpdBtn">Sprawdź</button>
+      </div>
+    </div>
+
+    <h3>Dane</h3>
+    <div class="card">
+      <div class="set-desc" id="storageInfo">Historia jest zapisywana na tym urządzeniu.</div>
+      <button class="danger-btn" id="resetBtn">Usuń historię i statystyki</button>
+    </div>
+    <p class="about">Trener basu · działa offline po pierwszym uruchomieniu.<br>Struny: G (najcieńsza) – D – A – E (najgrubsza). Kod „A15” = 15. próg struny A, „G0” = pusta struna G.<br>Próbki fortepianu: Salamander Grand Piano, Alexander Holm, licencja CC-BY 3.0.</p>
+  </section>
+
+  <div class="update-toast hidden" id="updToast" role="alertdialog" aria-labelledby="utTitle">
+    <div class="ut-title" id="utTitle">Dostępna nowa wersja</div>
+    <div class="ut-notes" id="utNotes"></div>
+    <div class="ut-actions">
+      <button class="ut-later" id="utLater">Później</button>
+      <button class="ut-go" id="utGo">Aktualizuj</button>
+    </div>
+  </div>
+
+  <nav class="tabbar">
+    <button class="tab active" data-tab="train" aria-label="Ćwiczenie">
+      <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Ćwiczenie
+    </button>
+    <button class="tab" data-tab="intervals" aria-label="Interwały">
+      <svg viewBox="0 0 24 24"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="7" r="3"/><path d="M8.5 15l7-6" stroke-dasharray="2 2.5"/></svg>Interwały
+    </button>
+    <button class="tab" data-tab="stats" aria-label="Statystyki">
+      <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Statystyki
+    </button>
+    <button class="tab" data-tab="settings" aria-label="Ustawienia">
+      <svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Ustawienia
+    </button>
+  </nav>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   Teoria: gryf basu 4-strunowego w stroju standardowym (E A D G)
+   ===================================================================== */
+const STRINGS = ['G', 'D', 'A', 'E'];                 // od najcieńszej do najgrubszej
+const OPEN_PC = { E: 4, A: 9, D: 2, G: 7 };           // klasa wysokości pustej struny (C = 0)
+const SHARP = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const FLAT  = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11, H: 11 };
+
+const pcAt = (string, fret) => (OPEN_PC[string] + fret) % 12;
+
+/* Nazwa dźwięku do wyświetlenia (z uwzględnieniem notacji polskiej). */
+function noteName(pc, flat) {
+  let n = (flat ? FLAT : SHARP)[pc];
+  if (settings.notation === 'pl') {
+    if (n === 'B') n = 'H';
+    else if (n === 'Bb') n = 'B';
+  }
+  return n.replace('#', '♯').replace(/(?<=.)b$/, '♭');
+}
+function noteLabel(pc) {
+  const s = noteName(pc, false), f = noteName(pc, true);
+  return s === f ? s : s + ' / ' + f;
+}
+
+/* Parsuje wpisany dźwięk → klasa wysokości 0–11 albo null.
+   Akceptuje: C#, C♯, Db, D♭, DB (z autokapitalizacji), Cb, E#, B#, Fb, x (podwójny krzyżyk),
+   a także polskie: cis, des, es, as, fis, ges, gis, ais, his, H, B (=B♭ w trybie PL). */
+function parseNote(raw) {
+  if (!raw) return null;
+  let s = raw.trim().replace(/\s+/g, '').replace(/♯/g, '#').replace(/♭/g, 'b');
+  if (!s) return null;
+  const letter = s[0].toUpperCase();
+  if (!(letter in LETTER_PC)) return null;
+  let rest = s.slice(1).toLowerCase();
+  let pc = LETTER_PC[letter];
+
+  // polska notacja: samo „B” = B♭
+  if (letter === 'B' && settings.notation === 'pl' && (rest === '' )) return 10;
+
+  // polskie końcówki
+  if (rest === 'is' || rest === 'isis') return (pc + rest.length / 2 + 12) % 12;
+  if (rest === 'es' || rest === 's' || rest === 'eses') {
+    if (letter === 'H' && rest === 'es') return 10;         // Hes = B♭
+    if (letter === 'B' && rest === 'es' && settings.notation === 'pl') return 9; // „Bes” w PL ≈ Heses = A
+    return (pc - (rest === 'eses' ? 2 : 1) + 12) % 12;
+  }
+  // międzynarodowe znaki
+  for (const ch of rest) {
+    if (ch === '#') pc++;
+    else if (ch === 'x') pc += 2;
+    else if (ch === 'b') pc--;
+    else return null;
+  }
+  return (pc + 24) % 12;
+}
+
+/* =====================================================================
+   Ustawienia i trwałe dane (localStorage)
+   ===================================================================== */
+const KEY = {
+  settings: 'bassTrainer.settings',
+  history: 'bassTrainer.history',
+  totals: 'bassTrainer.totals',
+  best: 'bassTrainer.bestStreak',
+  errors: 'bassTrainer.recentErrors',
+};
+const HISTORY_LIMIT = 200;      // ~200 sesji × ~0,3 kB — daleko od limitu ~5 MB
+const ERRORS_LIMIT = 30;
+const SESSION_GAP_MS = 20 * 60 * 1000; // powrót po 20 min = nowa sesja
+
+function load(key, fallback) {
+  try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); }
+  catch (e) { return fallback; }
+}
+function save(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch (e) { return false; }
+}
+
+// migracja ze starej wersji (bass_trainer_mobile.html)
+(function migrate() {
+  try {
+    const oldHist = localStorage.getItem('bassTrainerHistory');
+    if (oldHist && !localStorage.getItem(KEY.history)) {
+      const list = JSON.parse(oldHist).map((s, i) => ({
+        id: 'old' + i, start: s.date, end: s.date, score: s.score, total: s.total,
+        bestStreak: s.bestStreak || 0, perString: s.perString, timeSum: 0,
+      }));
+      save(KEY.history, list);
+    }
+    const oldBest = localStorage.getItem('bassTrainerBestStreak');
+    if (oldBest && !localStorage.getItem(KEY.best)) save(KEY.best, parseInt(oldBest, 10) || 0);
+  } catch (e) {}
+})();
+
+const DEFAULT_SETTINGS = { timeLimit: 5000, maxFret: 17, autoNext: 1, notation: 'intl', vibrate: 1, sound: 1, timbre: 'piano', view: 'code', neckStyle: 'flat', intDir: 'up', intRoot: 'pos', intHint: 1, intFams: ['3', '4', '5', '6', '7', '9'] };
+const settings = Object.assign({}, DEFAULT_SETTINGS, load(KEY.settings, {}));
+delete settings.undefined; // sprzątanie po dawnym błędzie przełącznika statystyk
+
+const emptyPerString = () => ({ E: { c: 0, t: 0 }, A: { c: 0, t: 0 }, D: { c: 0, t: 0 }, G: { c: 0, t: 0 } });
+let totals = Object.assign({ perString: emptyPerString() }, load(KEY.totals, {}));
+let lifetimeBest = load(KEY.best, 0);
+let recentErrors = load(KEY.errors, []);
+
+// prośba o trwałe przechowywanie (Chrome przyznaje to zainstalowanym PWA)
+if (navigator.storage && navigator.storage.persist) {
+  navigator.storage.persisted().then(p => p || navigator.storage.persist()).then(p => {
+    document.getElementById('storageInfo').textContent = p
+      ? 'Historia jest zapisywana na tym urządzeniu (pamięć trwała — system jej nie wyczyści).'
+      : 'Historia jest zapisywana na tym urządzeniu. Zainstaluj appkę, żeby system jej nie czyścił.';
+  }).catch(() => {});
+}
+
+/* =====================================================================
+   Stan sesji
+   ===================================================================== */
+function newSession() {
+  return {
+    id: Date.now().toString(36), start: new Date().toISOString(), end: null,
+    score: 0, total: 0, streak: 0, bestStreak: 0, timeSum: 0,
+    perString: emptyPerString(), missesInRow: 0, pbAnnounced: false,
+    bestAtStart: lifetimeBest, sinceToast: 99,
+  };
+}
+let session = newSession();
+
+const q = { string: null, fret: null, answered: true, shownAt: 0, last: null, timerId: null, autoId: null };
+
+function persistSession() {
+  if (session.total === 0) return;
+  session.end = new Date().toISOString();
+  const history = load(KEY.history, []);
+  const rec = {
+    id: session.id, start: session.start, end: session.end,
+    score: session.score, total: session.total, bestStreak: session.bestStreak,
+    timeSum: session.timeSum, perString: session.perString,
+  };
+  const i = history.findIndex(h => h.id === session.id);
+  if (i >= 0) history[i] = rec; else history.unshift(rec);
+  save(KEY.history, history.slice(0, HISTORY_LIMIT));
+}
+
+/* =====================================================================
+   Losowanie: adaptacyjne wagi strun + powtórki ostatnich błędów
+   ===================================================================== */
+function stringWeight(s) {
+  // łączymy całą historię z bieżącą sesją; wygładzenie Laplace'a, żeby 1 błąd nie wywracał wag
+  const life = totals.perString[s], cur = session.perString[s];
+  const t = life.t + cur.t * 2, c = life.c + cur.c * 2;  // bieżąca sesja liczy się podwójnie
+  const errRate = (t - c + 1) / (t + 2);
+  return 0.6 + errRate * 4;
+}
+function pickString() {
+  const w = STRINGS.map(stringWeight);
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < STRINGS.length; i++) { r -= w[i]; if (r <= 0) return STRINGS[i]; }
+  return STRINGS[STRINGS.length - 1];
+}
+function pickQuestion() {
+  const max = settings.maxFret;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    let s, f, retry = false;
+    // ~20% szans na powtórkę pozycji, w której ostatnio był błąd
+    const pool = recentErrors.slice(0, 8).filter(e => e.fret <= max);
+    if (pool.length && Math.random() < 0.2) {
+      const e = pool[Math.floor(Math.random() * pool.length)];
+      s = e.string; f = e.fret; retry = true;
+    } else {
+      s = pickString();
+      f = Math.floor(Math.random() * (max + 1));
+    }
+    if (q.last !== s + f) { q.string = s; q.fret = f; q.retry = retry; q.last = s + f; return; }
+  }
+}
+
+/* =====================================================================
+   UI: ćwiczenie
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+
+/* =====================================================================
+   Podstrunnica (SVG). Pionowo na wąskim ekranie, poziomo na szerokim.
+   Odstępy progów jak na prawdziwym gryfie (każdy kolejny o 2^(-1/12) węższy).
+   ===================================================================== */
+const SVGNS = 'http://www.w3.org/2000/svg';
+const INLAYS = [3, 5, 7, 9, 15, 17, 19, 21];
+const DOUBLE_INLAYS = [12, 24];
+const STRING_GAUGE = { G: 0.37, D: 0.55, A: 0.75, E: 1.0 };   // względna grubość (45–65–80–100/105)
+const WOUND = { G: true, D: true, A: true, E: true };
+const neckTaper = () => settings.neckStyle === 'taper' ? 0.84 : 1;   // 1 = na wprost
+
+/* Dwie niezależne instancje gryfu: ćwiczenie dźwięków i interwały. */
+const noteNeck = { host: null, key: '', svg: null, geo: null, pre: 'n' };
+const intNeck  = { host: null, key: '', svg: null, geo: null, pre: 'i' };
+
+/* spec: { marks:[{s,f,color?,ring?,cls?,label?,labelColor?,pulse?,scale?}], lines:[{from:{s,f},to:{s,f},color}], hideName, code, codeScale } */
+function renderNeck(view, spec) {
+  const host = view.host;
+  const w = host.clientWidth, h = host.clientHeight;
+  if (!w || !h) return;
+  const vertical = h > w * 1.6;     // pion tylko na bardzo wąskich kartach — inaczej gryf poziomo
+  const key = [w, h, settings.maxFret, vertical, settings.notation, settings.neckStyle].join('|');
+  if (view.key !== key) { view.key = key; Object.assign(view, buildNeck(w, h, vertical, settings.maxFret, view.pre)); }
+  const { svg, geo } = view;
+  const { P, mid, strC, fretPos, hs, k, compact, codeSize, codeY, layer, pre } = geo;
+  const el = (tag, attrs, parent) => {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const a in attrs) e.setAttribute(a, attrs[a]);
+    parent.appendChild(e); return e;
+  };
+  layer.replaceChildren();
+  svg.querySelectorAll('.nk-name').forEach(t => t.style.display = spec.hideName === t.dataset.s ? 'none' : '');
+
+  const pos = (s, f) => { const a = mid(f); return P(a, strC(s, a)); };
+  const radius = f => {
+    const spacing = f ? fretPos(f) - fretPos(f - 1) : hs;
+    return Math.max(12, Math.min(20 * k, spacing * 0.6, 26));
+  };
+  (spec.lines || []).forEach(L => {
+    const [x1, y1] = pos(L.from.s, L.from.f), [x2, y2] = pos(L.to.s, L.to.f);
+    el('line', { x1, y1, x2, y2, stroke: L.color, 'stroke-width': 3.5 * Math.max(0.8, k), 'stroke-dasharray': '7 6', 'stroke-linecap': 'round', opacity: 0.95 }, layer);
+  });
+  (spec.marks || []).forEach(m => {
+    const [cx, cy] = pos(m.s, m.f);
+    const r = radius(m.f) * (m.scale || 1);
+    if (m.pulse) { const pc = el('circle', { cx, cy, r, class: 'nk-pulse' }, layer); if (m.color) pc.style.stroke = m.color; }
+    const g = el('g', { filter: `url(#${pre}nkShadow)` }, layer);
+    const c = el('circle', { cx, cy, r, class: 'nk-mark' + (m.cls ? ' ' + m.cls : '') }, g);
+    if (m.ring) { c.style.fill = '#2a1d15'; c.style.stroke = m.color; c.style.strokeWidth = Math.max(3, r * 0.24); }
+    else if (m.color) c.style.fill = m.color;
+    if (!m.ring) el('circle', { cx: cx - r * 0.28, cy: cy - r * 0.3, r: r * 0.45, fill: '#fff', opacity: 0.22 }, layer);
+    if (m.label) {
+      const t = el('text', { x: cx, y: cy, class: 'nk-label', 'font-size': Math.round(r * (m.label.length > 2 ? 0.72 : 0.92)) }, layer);
+      t.textContent = m.label;
+      if (m.labelColor) t.style.fill = m.labelColor;
+    }
+  });
+  if (spec.code) {
+    const size = Math.round(codeSize * (spec.codeScale || 1));
+    const t = compact
+      ? el('text', { x: 16, y: 26, class: 'nk-code', 'font-size': Math.min(size, 24), 'text-anchor': 'start' }, layer)
+      : el('text', { x: w / 2, y: codeY - (codeSize - size) / 2, class: 'nk-code', 'font-size': size, 'text-anchor': 'middle' }, layer);
+    t.textContent = spec.code;
+    view.codeEl = t;
+  } else view.codeEl = null;
+  if (host.firstChild !== svg) host.replaceChildren(svg);
+  // dopasuj długi tekst pytania do szerokości karty
+  if (view.codeEl) {
+    const avail = w - 28, len = view.codeEl.getComputedTextLength();
+    if (len > avail) view.codeEl.setAttribute('font-size', Math.floor(parseFloat(view.codeEl.getAttribute('font-size')) * avail / len));
+  }
+}
+
+/* Widok „Gryf” w ćwiczeniu dźwięków. */
+function drawNeck(result) {   // result: undefined (pytanie) | {ok:boolean}
+  if (settings.view !== 'neck' || q.string == null) return;
+  renderNeck(noteNeck, {
+    hideName: q.fret === 0 ? q.string : null,
+    marks: [{ s: q.string, f: q.fret, pulse: !result, cls: result ? (result.ok ? 'ok' : 'bad') : '',
+              label: result ? noteName(pcAt(q.string, q.fret), false) : null }],
+    code: q.string + q.fret,
+  });
+}
+
+/* Statyczna część gryfu — rysowana raz na dany rozmiar ekranu. */
+function buildNeck(w, h, vertical, max, pre) {
+  const len = vertical ? h : w, across = vertical ? w : h;
+  const topRes = vertical ? 0 : 46;                 // miejsce na przełącznik Kod/Gryf
+  const compact = vertical || across < 260;          // brak miejsca na kod pod gryfem
+  const codeSize = compact ? 24 : Math.round(Math.max(28, Math.min(64, across * 0.13)));
+  const bottomRes = compact ? 0 : codeSize + 26;
+  const avail = across - topRes - bottomRes;
+  const neckEnd = Math.min(avail - 16, vertical ? 200 : (len >= 600 ? 400 : 240), Math.max(90, avail * 0.72));
+  const NECK_TAPER = neckTaper();
+  const neckNut = neckEnd * NECK_TAPER;              // 1 = gryf na wprost, <1 = zwężenie przy siodełku
+  const cMid = topRes + avail / 2;
+  const k = neckEnd / 240;                           // skala detali
+
+  const nameRoom = 16;
+  const hs = Math.round(Math.min(64, Math.max(30, len * 0.075)));   // długość główki
+  const a0 = (vertical ? 48 : 6) + nameRoom + hs;   // siodełko
+  const a1 = len - 10;
+  const real = n => (1 - Math.pow(2, -n / 12)) / (1 - Math.pow(2, -(max + 0.5) / 12));
+  const lin = n => n / (max + 0.5);
+  const fretPos = n => a0 + (a1 - a0) * (0.5 * real(n) + 0.5 * lin(n));
+  const mid = n => n === 0 ? a0 - hs * 0.42 : (fretPos(n - 1) + fretPos(n)) / 2;
+  const hw = a => (a <= a0 ? neckNut : neckNut + (neckEnd - neckNut) * (a - a0) / (a1 - a0)) / 2;
+
+  const order = vertical ? ['E', 'A', 'D', 'G'] : ['G', 'D', 'A', 'E'];
+  const frac = s => -0.76 + order.indexOf(s) * (1.52 / 3);
+  // na główce struny lekko się zbiegają do kluczy
+  const strC = (s, a) => a >= a0 ? cMid + frac(s) * hw(a) : cMid + frac(s) * (neckNut / 2) * (1 - (1 - NECK_TAPER) * 0.75 * (a0 - a) / hs);
+  const P = (a, c) => vertical ? [c, a] : [a, c];
+  const pts = arr => arr.map(([a, c]) => P(a, c).join(',')).join(' ');
+
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const el = (tag, attrs, parent) => {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const a in attrs) e.setAttribute(a, attrs[a]);
+    (parent || svg).appendChild(e); return e;
+  };
+  // gradient „w poprzek” (przez grubość struny / szerokość gryfu) i „wzdłuż” (przez szerokość progu)
+  const acrossV = vertical ? { x1: 0, y1: 0, x2: 1, y2: 0 } : { x1: 0, y1: 0, x2: 0, y2: 1 };
+  const alongV = vertical ? { x1: 0, y1: 0, x2: 0, y2: 1 } : { x1: 0, y1: 0, x2: 1, y2: 0 };
+  const grad = (parent, id, vec, stops) => {
+    const g = el('linearGradient', Object.assign({ id }, vec), parent);
+    stops.forEach(([o, c, op]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': op ?? 1 }, g));
+  };
+
+  const defs = el('defs', {});
+  grad(defs, 'nkWood', acrossV, [[0, '#2e1d13'], [0.12, '#4a2f1f'], [0.5, '#56382a'], [0.88, '#4a2f1f'], [1, '#2e1d13']]);
+  grad(defs, 'nkHead', acrossV, [[0, '#1b1512'], [0.5, '#2b2320'], [1, '#1b1512']]);
+  grad(defs, 'nkFret', alongV, [[0, '#7c7a74'], [0.45, '#f6f5f1'], [1, '#8d8a83']]);
+  grad(defs, 'nkNut', alongV, [[0, '#d8ccb0'], [0.5, '#f7f0de'], [1, '#d2c5a8']]);
+  grad(defs, 'nkWound', acrossV, [[0, '#5d574c'], [0.35, '#e9e3d4'], [0.55, '#fffaf0'], [1, '#6e675a']]);
+  const pearl = el('radialGradient', { id: 'nkPearl', cx: 0.35, cy: 0.35, r: 0.75 }, defs);
+  [[0, '#fffdf7'], [0.55, '#e7e2d6'], [1, '#c5cdd2']].forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, pearl));
+  // owijka struny: ukośne prążki
+  const wp = el('pattern', { id: 'nkWind', patternUnits: 'userSpaceOnUse', width: 2.6 * Math.max(0.8, k), height: 40, patternTransform: `rotate(${vertical ? -72 : 18})` }, defs);
+  el('rect', { x: 0, y: 0, width: 0.9 * Math.max(0.8, k), height: 40, fill: '#000', opacity: 0.32 }, wp);
+  // słoje drewna
+  const grain = el('filter', { id: 'nkGrain', x: 0, y: 0, width: 1, height: 1 }, defs);
+  el('feTurbulence', { type: 'fractalNoise', baseFrequency: vertical ? '0.22 0.006' : '0.006 0.22', numOctaves: 3, seed: 7 }, grain);
+  el('feColorMatrix', { values: '0 0 0 0 0.08  0 0 0 0 0.04  0 0 0 0 0.02  1.9 0 0 0 -0.78' }, grain);
+  el('feComposite', { operator: 'in', in2: 'SourceGraphic' }, grain);
+  const sh = el('filter', { id: 'nkStrShadow', x: '-10%', y: '-50%', width: '120%', height: '200%' }, defs);
+  el('feGaussianBlur', { stdDeviation: 1.3 * k }, sh);
+  const ms = el('filter', { id: 'nkShadow', x: '-50%', y: '-50%', width: '200%', height: '200%' }, defs);
+  el('feDropShadow', { dx: vertical ? 2 : 0, dy: vertical ? 0 : 2, stdDeviation: 2, 'flood-color': '#000', 'flood-opacity': 0.45 }, ms);
+
+  // --- główka (czarna, lekko poszerzająca się) ---
+  const hEnd = a0 - hs, hW = neckNut / 2;
+  el('polygon', { points: pts([[a0, cMid - hW], [hEnd + 6, cMid - hW * 1.12], [hEnd, cMid - hW * 0.95], [hEnd, cMid + hW * 0.95], [hEnd + 6, cMid + hW * 1.12], [a0, cMid + hW]]), fill: 'url(#nkHead)' });
+
+  // --- podstrunnica: palisander + słoje + obszycie ---
+  const board = [[a0, cMid - hw(a0)], [a1, cMid - hw(a1)], [a1, cMid + hw(a1)], [a0, cMid + hw(a0)]];
+  el('polygon', { points: pts(board), fill: 'url(#nkWood)' });
+  el('polygon', { points: pts(board), fill: '#000', filter: 'url(#nkGrain)' });
+  [-1, 1].forEach(sg => {
+    const [x1, y1] = P(a0, cMid + sg * (hw(a0) - 1)), [x2, y2] = P(a1, cMid + sg * (hw(a1) - 1));
+    el('line', { x1, y1, x2, y2, stroke: '#efe4c8', 'stroke-width': 2 * k, opacity: 0.85 });
+  });
+
+  // --- znaczniki z masy perłowej ---
+  const ir = Math.min(8.5 * k, 10, (fretPos(12) - fretPos(11)) * 0.32);
+  const inlay = (a, c) => { const [x, y] = P(a, c); el('circle', { cx: x, cy: y, r: ir, fill: 'url(#nkPearl)' }); };
+  INLAYS.filter(n => n <= max).forEach(n => inlay(mid(n), cMid));
+  DOUBLE_INLAYS.filter(n => n <= max).forEach(n => { const a = mid(n); inlay(a, cMid - hw(a) * 0.5); inlay(a, cMid + hw(a) * 0.5); });
+
+  // --- progi (metalowe, wypukłe) ---
+  const fw = Math.max(2.5, 3.6 * k);
+  for (let n = 1; n <= max; n++) {
+    const a = fretPos(n);
+    el('polygon', { points: pts([[a - fw / 2, cMid - hw(a) + 0.5], [a + fw / 2, cMid - hw(a) + 0.5], [a + fw / 2, cMid + hw(a) - 0.5], [a - fw / 2, cMid + hw(a) - 0.5]]), fill: 'url(#nkFret)' });
+  }
+
+  // --- siodełko z kości ---
+  const nw = Math.max(5, 7 * k);
+  el('polygon', { points: pts([[a0 - nw, cMid - hw(a0) - 1], [a0, cMid - hw(a0) - 1], [a0, cMid + hw(a0) + 1], [a0 - nw, cMid + hw(a0) + 1]]), fill: 'url(#nkNut)' });
+
+  // --- struny: cień, metal, owijka; klucze na główce ---
+  const postA = hEnd + hs * 0.28;
+  const shadows = el('g', { filter: 'url(#nkStrShadow)', opacity: 0.55 });
+  order.forEach(s => {
+    const t = Math.max(1.6, (STRING_GAUGE[s] * 8.2) * Math.max(0.55, k));
+    const quad = (off) => pts([[postA, strC(s, postA) - t / 2 + off], [a1, strC(s, a1) - t / 2 + off], [a1, strC(s, a1) + t / 2 + off], [postA, strC(s, postA) + t / 2 + off]]);
+    el('polygon', { points: quad(t * 0.7 + 1), fill: '#000' }, shadows);
+    el('polygon', { points: quad(0), fill: 'url(#nkWound)' });
+    if (WOUND[s] && t >= 2.5) el('polygon', { points: quad(0), fill: 'url(#nkWind)' });
+    // klucz (wałek) na główce
+    const [px, py] = P(postA, strC(s, postA));
+    el('circle', { cx: px, cy: py, r: Math.max(3, t * 0.55 + 2.5), fill: '#c9c6bf', stroke: '#6f6c66', 'stroke-width': 1 });
+    // nazwa struny przed główką
+    const [tx, ty] = P(hEnd - nameRoom / 2 - 2, strC(s, hEnd));
+    const txt = el('text', { x: tx, y: ty, class: 'nk-name' });
+    txt.dataset.s = s; txt.textContent = s;
+  });
+  svg.appendChild(shadows);              // cienie pod strunami: przenosimy przed struny
+  svg.insertBefore(shadows, svg.querySelector('polygon[fill="url(#nkWound)"]'));
+
+  const layer = el('g', { id: 'nkDynamic' });
+  // unikalne id dla każdej instancji gryfu (dwa SVG w jednym dokumencie)
+  svg.querySelectorAll('[id]').forEach(e => { e.id = pre + e.id; });
+  svg.querySelectorAll('[fill],[filter],[stroke]').forEach(e => {
+    for (const at of ['fill', 'filter', 'stroke']) {
+      const v = e.getAttribute(at);
+      if (v && v.startsWith('url(#')) e.setAttribute(at, 'url(#' + pre + v.slice(5));
+    }
+  });
+  const codeY = cMid + neckEnd / 2 + 14 + codeSize / 2;
+  return { svg, geo: { P, mid, strC, fretPos, a0, hs, k, compact, codeSize, codeY, layer, pre } };
+}
+
+noteNeck.host = $('neck');
+
+function applyView() {
+  const neck = settings.view === 'neck';
+  document.querySelector('.position-wrap').classList.toggle('neck-mode', neck);
+  document.querySelectorAll('#viewToggle button').forEach(b => b.classList.toggle('on', b.dataset.v === settings.view));
+  if (neck) drawNeck(q.answered && q.result ? q.result : undefined);
+}
+$('viewToggle').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || settings.view === b.dataset.v) return;
+  settings.view = b.dataset.v;
+  save(KEY.settings, settings);
+  renderSettings();
+  applyView();
+});
+new ResizeObserver(() => { if (settings.view === 'neck') drawNeck(q.answered && q.result ? q.result : undefined); })
+  .observe(document.querySelector('.position-wrap'));
+
+function renderQuestion() {
+  q.result = null;
+  if (settings.view === 'neck') drawNeck();
+  $('qCode').textContent = q.string + q.fret;
+  $('qHint').textContent = q.retry ? 'powtórka — tu ostatnio był błąd'
+    : q.fret === 0 ? 'pusta struna ' + q.string : 'struna ' + q.string + ', ' + q.fret + '. próg';
+}
+
+function renderStats() {
+  $('statScore').textContent = session.score + '/' + session.total;
+  $('statAcc').textContent = session.total ? Math.round(session.score / session.total * 100) + '%' : '–';
+  $('statStreak').textContent = session.streak;
+  $('statBest').textContent = lifetimeBest;
+}
+
+function buildNoteButtons() {
+  const grid = $('noteGrid');
+  grid.innerHTML = '';
+  for (let pc = 0; pc < 12; pc++) {
+    const b = document.createElement('button');
+    b.className = 'note-btn';
+    b.dataset.pc = pc;
+    const s = noteName(pc, false), f = noteName(pc, true);
+    b.innerHTML = s + (s !== f ? '<small>' + f + '</small>' : '');
+    b.addEventListener('click', () => {
+      if (q.answered) { nextQuestion(); return; }
+      submitAnswer(pc, s);
+    });
+    grid.appendChild(b);
+  }
+}
+function markButtons(correctPc, givenPc) {
+  document.querySelectorAll('.note-btn').forEach(b => {
+    const pc = +b.dataset.pc;
+    b.classList.toggle('hit', pc === correctPc);
+    b.classList.toggle('miss', givenPc != null && pc === givenPc && pc !== correctPc);
+  });
+}
+function clearButtons() { document.querySelectorAll('.note-btn').forEach(b => b.classList.remove('hit', 'miss')); }
+
+function setFeedback(cls, text) {
+  const el = $('feedback');
+  el.className = 'feedback ' + cls;
+  el.textContent = text;
+}
+
+let toastTimer = null;
+function showToast(text, ms = 1800) {
+  const t = $('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+}
+function buzz(pattern) { if (settings.vibrate && navigator.vibrate) navigator.vibrate(pattern); }
+
+/* ---------- Komunikaty motywacyjne ---------- */
+const MOTIVATION = {
+  streak: {
+    5:   ['5 z rzędu — rozgrzewka zaliczona.', 'Piątka! Palce już wiedzą, co robić.', 'Pięć czystych. Lecimy dalej.'],
+    10:  ['10 z rzędu! Gryf zaczyna być Twój.', 'Dycha bez pudła!', 'Dziesięć! To już nie przypadek.'],
+    15:  ['15 z rzędu — równo jak metronom.', 'Piętnaście! Groove w głowie.'],
+    20:  ['20 z rzędu! Basista z prawdziwego zdarzenia.', 'Dwadzieścia bez błędu. Szacun.'],
+    25:  ['25! Ćwierć setki bez pomyłki.', '25 z rzędu — mapa gryfu robi się ostra.'],
+    30:  ['30 z rzędu! Pamięć mięśniowa w akcji.', 'Trzydzieści! Nie zatrzymuj się.'],
+    40:  ['40 z rzędu — to już poziom sesyjny.', 'Czterdzieści! Gryf nie ma przed Tobą tajemnic.'],
+    50:  ['50 z rzędu!!! Legendarne.', 'Pół setki bez błędu. Wow.'],
+    75:  ['75 z rzędu. Serio?!', '75! Tego nie da się zgadnąć — to wiedza.'],
+    100: ['100 z rzędu. Mistrz gryfu. 🎸'],
+  },
+  record: ['Nowy rekord serii!', 'Pobity rekord! Lepiej niż kiedykolwiek.', 'Rekord życiowy — i nadal liczę.'],
+  comeback: ['Wracasz do gry!', 'I jest odbicie. Tak trzymać.', 'Trzy z rzędu po wpadce — dobra robota.'],
+  fast: ['Błyskawicznie!', 'Szybciej niż metronom.', 'Odruch, nie myślenie. Super.', 'Ułamek sekundy!'],
+  checkpoint: n => [`${n} dźwięków za Tobą.`, `Już ${n} pytań — dobra robota.`, `${n} odpowiedzi! Krótka przerwa na wodę?`],
+};
+let lastMsg = '';
+function pickMsg(list) {
+  const pool = list.length > 1 ? list.filter(m => m !== lastMsg) : list;
+  lastMsg = pool[Math.floor(Math.random() * pool.length)];
+  return lastMsg;
+}
+function maybeMotivate(isCorrect, reactionMs) {
+  session.sinceToast++;
+  if (!isCorrect) return;
+  const st = session.streak;
+  // 1) rekord serii — raz na sesję, w momencie pobicia (i tylko gdy był jakiś rekord do pobicia)
+  if (!session.pbAnnounced && session.bestAtStart >= 3 && st === session.bestAtStart + 1) {
+    session.pbAnnounced = true; session.sinceToast = 0;
+    return showToast(pickMsg(MOTIVATION.record), 2200);
+  }
+  // 2) kamienie milowe serii
+  if (MOTIVATION.streak[st] || (st > 100 && st % 25 === 0)) {
+    session.sinceToast = 0;
+    return showToast(pickMsg(MOTIVATION.streak[st] || [`${st} z rzędu! Kosmos.`]));
+  }
+  // 3) powrót po serii błędów
+  if (st === 3 && session.missesInRow >= 2) {
+    session.missesInRow = 0; session.sinceToast = 0;
+    return showToast(pickMsg(MOTIVATION.comeback));
+  }
+  // 4) co 50 pytań — punkt kontrolny
+  if (session.total % 50 === 0) {
+    session.sinceToast = 0;
+    const acc = Math.round(session.score / session.total * 100);
+    return showToast(pickMsg(MOTIVATION.checkpoint(session.total)) + ` Celność ${acc}%.`, 2400);
+  }
+  // 5) bardzo szybka odpowiedź — rzadko, żeby nie spowszedniało
+  if (reactionMs < 1200 && session.sinceToast > 8 && Math.random() < 0.35) {
+    session.sinceToast = 0;
+    return showToast(pickMsg(MOTIVATION.fast), 1300);
+  }
+}
+
+/* ---------- Odpowiedź ---------- */
+function registerResult(isCorrect, givenPc) {
+  const correctPc = pcAt(q.string, q.fret);
+  const reaction = Date.now() - q.shownAt;
+  q.answered = true;
+  clearTimer();
+
+  session.total++;
+  session.perString[q.string].t++;
+  totals.perString[q.string].t++;
+  if (isCorrect) {
+    session.score++; session.perString[q.string].c++; totals.perString[q.string].c++;
+    session.streak++;
+    session.timeSum += reaction;
+    if (session.streak > session.bestStreak) session.bestStreak = session.streak;
+    if (session.streak > lifetimeBest) { lifetimeBest = session.streak; save(KEY.best, lifetimeBest); }
+    if (settings.sound) playNote(OPEN_MIDI[q.string] + q.fret);
+  } else {
+    session.missesInRow = session.streak > 0 ? 1 : session.missesInRow + 1;
+    session.streak = 0;
+    recentErrors.unshift({ string: q.string, fret: q.fret, given: givenPc, t: Date.now() });
+    recentErrors = recentErrors.slice(0, ERRORS_LIMIT);
+    save(KEY.errors, recentErrors);
+    buzz(givenPc == null ? [60, 60, 60] : 80);
+  }
+  save(KEY.totals, totals);
+  persistSession();      // zapis po każdej odpowiedzi — nic nie ginie, nawet gdy system ubije appkę
+  markButtons(correctPc, givenPc);
+  q.result = { ok: isCorrect };
+  if (settings.view === 'neck') drawNeck(q.result);
+  renderStats();
+  maybeMotivate(isCorrect, reaction);
+
+  if (settings.autoNext) {
+    clearTimeout(q.autoId);
+    q.autoId = setTimeout(nextQuestion, isCorrect ? 700 : 1900);
+  }
+  $('nextBtn').textContent = 'Następny dźwięk';
+}
+
+function submitAnswer(givenPc, rawText) {
+  if (q.answered) return;
+  if (givenPc == null) { setFeedback('idle', `Nie rozpoznaję „${rawText}” — spróbuj np. C#, Eb, F`); return; }
+  const correctPc = pcAt(q.string, q.fret);
+  const pos = q.string + q.fret;
+  const isCorrect = givenPc === correctPc;
+  if (isCorrect) setFeedback('correct', `✓ ${noteLabel(correctPc)}  (${pos})`);
+  else setFeedback('wrong', `✗ ${pos} to ${noteLabel(correctPc)}, nie ${noteName(givenPc, false)}`);
+  registerResult(isCorrect, givenPc);
+}
+
+/* ---------- Timer ---------- */
+function startTimer() {
+  clearTimer();
+  const bar = $('timerBar');
+  const limit = settings.timeLimit;
+  if (!limit) { bar.style.width = '100%'; bar.style.background = 'var(--line)'; return; }
+  bar.style.background = 'var(--accent)';
+  const start = q.shownAt;
+  function tick() {
+    const remaining = Math.max(0, limit - (Date.now() - start));
+    const pct = remaining / limit * 100;
+    bar.style.width = pct + '%';
+    bar.style.background = pct < 30 ? 'var(--bad)' : pct < 60 ? 'var(--warn)' : 'var(--accent)';
+    if (remaining <= 0) {
+      if (!q.answered) {
+        const correctPc = pcAt(q.string, q.fret);
+        setFeedback('wrong', `Czas! ${q.string + q.fret} to ${noteLabel(correctPc)}`);
+        registerResult(false, null);
+      }
+      return;
+    }
+    q.timerId = requestAnimationFrame(tick);
+  }
+  q.timerId = requestAnimationFrame(tick);
+}
+function clearTimer() { if (q.timerId) cancelAnimationFrame(q.timerId); q.timerId = null; }
+
+function nextQuestion() {
+  clearTimeout(q.autoId);
+  pickQuestion();
+  renderQuestion();
+  clearButtons();
+  q.answered = false;
+  q.shownAt = Date.now();
+  setFeedback('idle', 'Podaj dźwięk');
+  $('answerInput').value = '';
+  $('nextBtn').textContent = 'Pomiń';
+  startTimer();
+}
+
+/* Pauza przy wyjściu z appki: niedokończone pytanie nie liczy się jako błąd. */
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    persistSession(); persistISession();
+    clearTimer(); clearTimeout(q.autoId);
+    iClearTimer(); clearTimeout(iq.autoId);
+    q.answered = true; iq.answered = true;   // przerwane pytanie nie liczy się jako błąd
+  } else {
+    if (Date.now() - hiddenAt > SESSION_GAP_MS && session.total > 0) {
+      session = newSession();
+      showToast('Nowa sesja — powodzenia!');
+    }
+    if (Date.now() - hiddenAt > SESSION_GAP_MS && iSession.total > 0) iSession = newISession();
+    renderStats(); iRenderStats();
+    if (!$('trainScreen').classList.contains('hidden')) nextQuestion();
+    if (!$('intScreen').classList.contains('hidden')) iNext();
+  }
+});
+window.addEventListener('pagehide', () => { persistSession(); persistISession(); });
+
+/* ---------- Wejście ---------- */
+function submitTyped() {
+  const input = $('answerInput');
+  if (q.answered) { nextQuestion(); return; }
+  if (!input.value.trim()) return;
+  submitAnswer(parseNote(input.value), input.value.trim());
+}
+$('checkBtn').addEventListener('click', submitTyped);
+$('answerInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitTyped(); } });
+$('nextBtn').addEventListener('click', nextQuestion);
+
+/* =====================================================================
+   Dźwięk po trafieniu — synteza addytywna „szarpniętej struny” (offline, bez plików).
+   Wyższe alikwoty gasną szybciej; dzięki nim słychać wysokość nawet tam,
+   gdzie głośnik tabletu nie odtworzy samej podstawy (E1 ≈ 41 Hz).
+   ===================================================================== */
+let audioCtx = null, audioOut = null, audioWarm = 0;
+function audio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC({ latencyHint: 'interactive' });
+    // kompresor z zapasem (szybki atak), żeby akord interwału nie przesterował na starcie
+    const comp = audioCtx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 8;
+    comp.attack.value = 0.002; comp.release.value = 0.2;
+    audioOut = audioCtx.createGain();
+    audioOut.gain.value = 0.45;
+    audioOut.connect(comp); comp.connect(audioCtx.destination);
+  }
+  if (audioCtx.state !== 'running') { audioCtx.resume().catch(() => {}); audioWarm = performance.now(); }
+  return audioCtx;
+}
+// Start dźwięku z zapasem: po wybudzeniu kontekstu (Android usypia wyjście audio)
+// dajemy mu chwilę, zamiast planować dźwięk „na już” i uciąć mu początek.
+function startTime(ctx, when) {
+  const lat = (ctx.baseLatency || 0) + (ctx.outputLatency || 0);
+  const wake = (ctx.state !== 'running' || performance.now() - audioWarm < 300) ? 0.15 : 0;
+  return ctx.currentTime + Math.max(0.05, Math.min(lat, 0.1)) + wake + when;
+}
+// wybudzamy dźwięk już przy dotknięciu, zanim padnie odpowiedź
+document.addEventListener('pointerdown', () => { if (settings.sound && audioCtx && audioCtx.state !== 'running') audio(); }, { capture: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && audioCtx && settings.sound) audio(); });
+const midiFreq = m => 440 * Math.pow(2, (m - 69) / 12);
+function pluck(midi, when = 0, dur = 1.6, vol = 1) {
+  const ctx = audio(); if (!ctx) return;
+  const t0 = startTime(ctx, when), f = midiFreq(midi);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(3200, t0); lp.frequency.exponentialRampToValueAtTime(700, t0 + dur);
+  lp.connect(audioOut);
+  for (let h = 1; h <= 10; h++) {
+    const fh = f * h; if (fh > 6000) break;
+    const amp = vol * 0.32 / Math.pow(h, 0.9) * (h === 1 ? 0.8 : 1);
+    const tau = 0.9 / Math.pow(h, 0.55);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = fh;
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(amp, t0 + 0.006);
+    g.gain.setTargetAtTime(0, t0 + 0.006, tau);
+    g.gain.setTargetAtTime(0, t0 + dur - 0.15, 0.04);
+    o.connect(g); g.connect(lp);
+    o.start(t0); o.stop(t0 + dur + 0.1);
+  }
+}
+
+
+/* Fortepian: próbki Salamander Grand Piano (Alexander Holm, CC-BY 3.0), co 3 półtony C1–C6.
+   Każdą nutę gra najbliższa próbka, przestrojona o maks. ±1,5 półtonu. */
+const PIANO_SAMPLES = [];
+for (let o = 1; o <= 5; o++) [['C', 0], ['Ds', 3], ['Fs', 6], ['A', 9]].forEach(([n, off]) => PIANO_SAMPLES.push([n + o, 12 * (o + 1) + off]));
+PIANO_SAMPLES.push(['C6', 84]);
+const piano = { buffers: {}, loading: null, ready: false };
+function loadPiano() {
+  if (piano.loading) return piano.loading;
+  const ctx = audio(); if (!ctx) return Promise.resolve();
+  piano.loading = Promise.all(PIANO_SAMPLES.map(async ([name, midi]) => {
+    const res = await fetch('samples/piano/' + name + '.mp3');
+    piano.buffers[midi] = await ctx.decodeAudioData(await res.arrayBuffer());
+  })).then(() => { piano.ready = true; }).catch(() => { piano.loading = null; });
+  return piano.loading;
+}
+function playNote(midi, when = 0, dur = 1.6, vol = 1) {
+  if (settings.timbre !== 'piano' || !piano.ready) { pluck(midi, when, dur, vol); if (settings.timbre === 'piano') loadPiano(); return; }
+  const ctx = audio();
+  const key = PIANO_SAMPLES.map(x => x[1]).reduce((a, b) => Math.abs(b - midi) < Math.abs(a - midi) ? b : a);
+  const t0 = startTime(ctx, when), v = vol * 0.9;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = piano.buffers[key];
+  src.playbackRate.value = Math.pow(2, (midi - key) / 12);
+  // krótkie wejście (4 ms) zamiast skoku głośności z zera — bez kliku na początku
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(v, t0 + 0.004);
+  g.gain.setTargetAtTime(0, t0 + dur - 0.1, 0.12);
+  src.connect(g); g.connect(audioOut);
+  src.start(t0); src.stop(t0 + dur + 0.8);
+}
+// próbki ładujemy przy pierwszym dotknięciu (przeglądarka wymaga gestu do uruchomienia dźwięku)
+document.addEventListener('pointerdown', () => { if (settings.sound && settings.timbre === 'piano') loadPiano(); }, { once: true, capture: true });
+
+/* =====================================================================
+   INTERWAŁY — osobny tryb: własna sesja, rekord, historia i statystyki
+   ===================================================================== */
+const OPEN_MIDI = { E: 28, A: 33, D: 38, G: 43 };     // E1, A1, D2, G2
+const ROOT_COLOR = '#f2efe6';
+// Kolory rodzin sprawdzone walidatorem palety na tle palisandru. Decymy dzielą kolor z tercjami
+// (decyma = tercja o oktawę wyżej, ta sama funkcja w akordzie). Każda kropka ma też podpis.
+const INT_FAMS = {
+  '3': { name: 'tercje i decymy', short: '3/10', color: '#3987e5' },
+  '4': { name: 'kwarty',          short: '4',      color: '#199e70' },
+  '5': { name: 'kwinta',          short: '5',      color: '#eb6834' },
+  '6': { name: 'seksty',          short: '6',      color: '#e87ba4' },
+  '7': { name: 'septymy',         short: '7',      color: '#eda100' },
+  '9': { name: 'nony',            short: '9',      color: '#b9a7f5' },
+};
+const INTERVALS = [
+  { id: 'm3',  semi: 3,  sym: '♭3',  fam: '3', ring: true, name: 'tercja mała',       inv: 'seksta wielka' },
+  { id: 'M3',  semi: 4,  sym: '3',   fam: '3',             name: 'tercja wielka',     inv: 'seksta mała' },
+  { id: 'P4',  semi: 5,  sym: '4',   fam: '4',             name: 'kwarta czysta',     inv: 'kwinta czysta' },
+  { id: 'A4',  semi: 6,  sym: '♯4',  fam: '4', ring: true, name: 'kwarta zwiększona', inv: 'kwinta zmniejszona', extra: 'obie to tryton, dokładnie pół oktawy' },
+  { id: 'P5',  semi: 7,  sym: '5',   fam: '5',             name: 'kwinta czysta',     inv: 'kwarta czysta' },
+  { id: 'm6',  semi: 8,  sym: '♭6',  fam: '6', ring: true, name: 'seksta mała',       inv: 'tercja wielka' },
+  { id: 'M6',  semi: 9,  sym: '6',   fam: '6',             name: 'seksta wielka',     inv: 'tercja mała' },
+  { id: 'm7',  semi: 10, sym: '♭7',  fam: '7', ring: true, name: 'septyma mała',      inv: 'sekunda wielka' },
+  { id: 'M7',  semi: 11, sym: '7',   fam: '7',             name: 'septyma wielka',    inv: 'sekunda mała' },
+  { id: 'm9',  semi: 13, sym: '♭9',  fam: '9', ring: true, name: 'nona mała',         base: 'sekunda mała',  inv: 'septyma wielka' },
+  { id: 'M9',  semi: 14, sym: '9',   fam: '9',             name: 'nona wielka',       base: 'sekunda wielka', inv: 'septyma mała' },
+  { id: 'm10', semi: 15, sym: '♭10', fam: '3', ring: true, name: 'decyma mała',       base: 'tercja mała',   inv: 'seksta wielka' },
+  { id: 'M10', semi: 16, sym: '10',  fam: '3',             name: 'decyma wielka',     base: 'tercja wielka', inv: 'seksta mała' },
+];
+const cap = t => t[0].toUpperCase() + t.slice(1);
+const accus = t => t.replace(/(\S+)a (\S+)a$/, '$1ę $2ą');          // „septyma wielka” → „septymę wielką”
+
+function inversionText(iv) {
+  if (iv.base) return `${cap(iv.name)} to ${iv.base} o oktawę wyżej. W przewrocie daje ${accus(iv.inv)}.`;
+  const s = iv.semi, r = 12 - s;
+  return `${cap(iv.name)} w przewrocie to ${iv.inv} (${s} + ${r} = 12 półtonów)${iv.extra ? ' — ' + iv.extra : ''}.`;
+}
+
+const IKEY = { history: 'bassTrainer.int.history', totals: 'bassTrainer.int.totals', best: 'bassTrainer.int.best' };
+let iTotals = load(IKEY.totals, {});
+let iBest = load(IKEY.best, 0);
+const newISession = () => ({ id: 'i' + Date.now().toString(36), start: new Date().toISOString(), end: null,
+  score: 0, total: 0, streak: 0, bestStreak: 0, timeSum: 0, per: {} });
+let iSession = newISession();
+const iq = { iv: null, dir: 1, root: null, target: 0, targets: [], answered: true, shownAt: 0, timerId: null, autoId: null, last: '', result: null };
+
+function persistISession() {
+  if (iSession.total === 0) return;
+  iSession.end = new Date().toISOString();
+  const history = load(IKEY.history, []);
+  const rec = { id: iSession.id, start: iSession.start, end: iSession.end, score: iSession.score, total: iSession.total,
+                bestStreak: iSession.bestStreak, timeSum: iSession.timeSum, per: iSession.per };
+  const i = history.findIndex(h => h.id === iSession.id);
+  if (i >= 0) history[i] = rec; else history.unshift(rec);
+  save(IKEY.history, history.slice(0, HISTORY_LIMIT));
+}
+
+function iWeight(iv) {
+  const L = iTotals[iv.id] || { c: 0, t: 0 }, C = iSession.per[iv.id] || { c: 0, t: 0 };
+  const t = L.t + C.t * 2, c = L.c + C.c * 2;
+  return 0.6 + (t - c + 1) / (t + 2) * 4;
+}
+const shapeDist = (a, b) => Math.abs(a.f - b.f) + 0.8 * Math.abs(STRINGS.indexOf(a.s) - STRINGS.indexOf(b.s));
+function nearestTarget() {
+  return iq.targets.reduce((best, t) => shapeDist(t, iq.root) < shapeDist(best, iq.root) ? t : best, iq.targets[0]);
+}
+
+function iPick() {
+  const pool = INTERVALS.filter(iv => settings.intFams.includes(iv.fam));
+  if (!pool.length) return false;
+  const max = settings.maxFret, lo = OPEN_MIDI.E, hi = OPEN_MIDI.G + max;
+  const weights = pool.map(iWeight), sum = weights.reduce((a, b) => a + b, 0);
+  for (let tries = 0; tries < 200; tries++) {
+    let r = Math.random() * sum, iv = pool[pool.length - 1];
+    for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { iv = pool[i]; break; } }
+    const dir = settings.intDir === 'up' ? 1 : settings.intDir === 'down' ? -1 : (Math.random() < 0.5 ? 1 : -1);
+    const s = STRINGS[Math.floor(Math.random() * 4)], f = Math.floor(Math.random() * (max + 1));
+    const target = OPEN_MIDI[s] + f + dir * iv.semi;
+    if (target < lo || target > hi) continue;
+    const targets = STRINGS.map(ts => ({ s: ts, f: target - OPEN_MIDI[ts] })).filter(p => p.f >= 0 && p.f <= max);
+    if (!targets.length) continue;
+    // przez większość prób wymagamy kształtu „pod ręką” (do 5 progów od prymy)
+    if (tries < 150 && !targets.some(t => Math.abs(t.f - f) <= 5)) continue;
+    const key = iv.id + dir + s + f;
+    if (key === iq.last) continue;
+    Object.assign(iq, { iv, dir, root: { s, f }, target, targets, last: key });
+    return true;
+  }
+  return false;
+}
+
+function iQuestionText() {
+  const r = iq.root;
+  const from = settings.intRoot === 'name' ? noteName(pcAt(r.s, r.f), false) : r.s + r.f;
+  return `${cap(iq.iv.name)} ${iq.dir > 0 ? '↑' : '↓'} od ${from}`;
+}
+
+function iRender() {
+  if (!iq.iv) return;
+  const { iv, root } = iq, fam = INT_FAMS[iv.fam], result = iq.result;
+  const marks = [], lines = [];
+  if (result) {
+    const near = nearestTarget();
+    lines.push({ from: root, to: near, color: fam.color });
+    iq.targets.forEach(t => marks.push({ s: t.s, f: t.f, color: fam.color, ring: iv.ring, label: iv.sym,
+      labelColor: iv.ring ? fam.color : '#1a1a18', scale: t === near ? 1.05 : 0.85 }));
+  }
+  marks.push({ s: root.s, f: root.f, color: ROOT_COLOR, label: '1', labelColor: '#1a1a18', pulse: !result });
+  renderNeck(intNeck, { hideName: root.f === 0 ? root.s : null, marks, lines, code: iQuestionText(), codeScale: 0.62 });
+}
+
+/* ---------- Podpowiedź ---------- */
+function semitonesWord(n) {
+  const d = n % 10, t = n % 100;
+  if (n === 1) return 'półton';
+  if (d >= 2 && d <= 4 && !(t >= 12 && t <= 14)) return 'półtony';
+  return 'półtonów';
+}
+function hideHint() {
+  $('hintTip').hidden = true;
+  $('hintBtn').classList.remove('on');
+  $('hintBtn').setAttribute('aria-expanded', 'false');
+}
+$('hintBtn').addEventListener('click', () => {
+  if (!iq.iv) return;
+  const tip = $('hintTip');
+  if (!tip.hidden) { hideHint(); return; }
+  tip.textContent = `${cap(iq.iv.name)} ma zawsze ${iq.iv.semi} ${semitonesWord(iq.iv.semi)}.`;
+  tip.hidden = false;
+  $('hintBtn').classList.add('on');
+  $('hintBtn').setAttribute('aria-expanded', 'true');
+});
+function applyHintSetting() {
+  $('hintBtn').hidden = !settings.intHint;
+  $('intWrap').classList.toggle('has-hint', !!settings.intHint);
+  if (!settings.intHint) hideHint();
+}
+
+function iRenderStats() {
+  $('iStatScore').textContent = iSession.score + '/' + iSession.total;
+  $('iStatAcc').textContent = iSession.total ? Math.round(iSession.score / iSession.total * 100) + '%' : '–';
+  $('iStatStreak').textContent = iSession.streak;
+  $('iStatBest').textContent = iBest;
+}
+
+function famDot(famId, ring) {
+  const c = INT_FAMS[famId].color;
+  return `<i class="idot${ring ? ' ring' : ''}" style="background:${c};border-color:${c}"></i>`;
+}
+function renderLegend() {
+  $('intLegend').innerHTML = Object.entries(INT_FAMS).filter(([id]) => settings.intFams.includes(id))
+    .map(([id, f]) => `<span>${famDot(id)}${f.short}</span>`).join('') + `<span><i class="idot" style="background:${ROOT_COLOR};border:1px solid #bbb"></i>pryma</span>`;
+}
+
+function iBuildButtons() {
+  const grid = $('iNoteGrid');
+  grid.innerHTML = '';
+  for (let pc = 0; pc < 12; pc++) {
+    const b = document.createElement('button');
+    b.className = 'note-btn'; b.dataset.pc = pc;
+    const sh = noteName(pc, false), fl = noteName(pc, true);
+    b.innerHTML = sh + (sh !== fl ? '<small>' + fl + '</small>' : '');
+    b.addEventListener('click', () => iSubmit(pc));
+    grid.appendChild(b);
+  }
+}
+function iMarkButtons(correctPc, givenPc) {
+  $('iNoteGrid').querySelectorAll('.note-btn').forEach(b => {
+    const pc = +b.dataset.pc;
+    b.classList.toggle('hit', correctPc != null && pc === correctPc);
+    b.classList.toggle('miss', givenPc != null && pc === givenPc && pc !== correctPc);
+  });
+}
+function iFeedback(cls, main, sub) {
+  const el = $('iFeedback');
+  el.className = 'feedback ' + cls;
+  el.replaceChildren();
+  const m = document.createElement('div'); m.textContent = main; el.appendChild(m);
+  if (sub) { const sEl = document.createElement('div'); sEl.className = 'sub'; sEl.textContent = sub; el.appendChild(sEl); }
+}
+
+function iSubmit(pc) {
+  if (iq.answered) { iNext(); return; }
+  iRegister(pc === ((iq.target % 12) + 12) % 12, pc);
+}
+
+function iRegister(ok, givenPc) {
+  iq.answered = true;
+  iClearTimer();
+  const reaction = Date.now() - iq.shownAt;
+  const { iv, root } = iq;
+  iSession.total++;
+  const P = iSession.per[iv.id] || (iSession.per[iv.id] = { c: 0, t: 0 });
+  const L = iTotals[iv.id] || (iTotals[iv.id] = { c: 0, t: 0 });
+  P.t++; L.t++;
+  if (ok) {
+    iSession.score++; P.c++; L.c++;
+    iSession.streak++; iSession.timeSum += reaction;
+    if (iSession.streak > iSession.bestStreak) iSession.bestStreak = iSession.streak;
+    if (iSession.streak > iBest) { iBest = iSession.streak; save(IKEY.best, iBest); }
+    if (MOTIVATION.streak[iSession.streak]) showToast(pickMsg(MOTIVATION.streak[iSession.streak]));
+    if (settings.sound) {
+      const rm = OPEN_MIDI[root.s] + root.f;
+      playNote(rm, 0, 0.9); playNote(iq.target, 0.6, 0.9);              // melodycznie: pryma → interwał
+      playNote(rm, 1.35, 1.8, 0.65); playNote(iq.target, 1.35, 1.8, 0.65); // harmonicznie: razem
+    }
+  } else {
+    iSession.streak = 0;
+    buzz(givenPc == null ? [60, 60, 60] : 80);
+  }
+  save(IKEY.totals, iTotals);
+  persistISession();
+
+  const correctPc = ((iq.target % 12) + 12) % 12;
+  const tgt = noteName(correctPc, false);
+  const desc = `${cap(iv.name)} ${iq.dir > 0 ? '↑' : '↓'} od ${noteName(pcAt(root.s, root.f), false)} (${root.s}${root.f})`;
+  if (ok) iFeedback('correct', `✓ ${tgt} — ${desc}`, inversionText(iv));
+  else if (givenPc == null) iFeedback('wrong', `Czas! ${desc} to ${tgt}`, inversionText(iv));
+  else iFeedback('wrong', `✗ ${desc} to ${tgt}, nie ${noteName(givenPc, false)}`, inversionText(iv));
+  iMarkButtons(correctPc, givenPc);
+  iq.result = { ok };
+  iRender();
+  iRenderStats();
+  $('iNextBtn').textContent = 'Następny interwał';
+  if (settings.autoNext) { clearTimeout(iq.autoId); iq.autoId = setTimeout(iNext, 3400); }
+}
+
+function iStartTimer() {
+  iClearTimer();
+  const bar = $('iTimerBar');
+  const limit = settings.timeLimit ? settings.timeLimit * 2 : 0;
+  if (!limit) { bar.style.width = '100%'; bar.style.background = 'var(--line)'; return; }
+  const start = iq.shownAt;
+  (function tick() {
+    const remaining = Math.max(0, limit - (Date.now() - start));
+    const pct = remaining / limit * 100;
+    bar.style.width = pct + '%';
+    bar.style.background = pct < 30 ? 'var(--bad)' : pct < 60 ? 'var(--warn)' : 'var(--accent)';
+    if (remaining <= 0) { if (!iq.answered) iRegister(false, null); return; }
+    iq.timerId = requestAnimationFrame(tick);
+  })();
+}
+function iClearTimer() { if (iq.timerId) cancelAnimationFrame(iq.timerId); iq.timerId = null; }
+
+function iNext() {
+  clearTimeout(iq.autoId);
+  iClearTimer();
+  iMarkButtons(null, null);
+  if (!iPick()) {
+    iq.answered = true;
+    iFeedback('idle', 'Brak możliwych pytań — włącz więcej interwałów albo zwiększ zakres progów w Ustawieniach.');
+    return;
+  }
+  hideHint();
+  iq.answered = false; iq.result = null; iq.shownAt = Date.now();
+  iFeedback('idle', 'Jaki to dźwięk?');
+  $('iNextBtn').textContent = 'Pomiń';
+  iRender();
+  iStartTimer();
+}
+
+intNeck.host = $('intNeckHost');
+new ResizeObserver(() => iRender()).observe($('intWrap'));
+$('iNextBtn').addEventListener('click', iNext);
+
+/* ---------- Ustawienia interwałów: rodziny ---------- */
+function renderFamChips() {
+  $('famChips').innerHTML = Object.entries(INT_FAMS).map(([id, f]) =>
+    `<button data-fam="${id}" class="${settings.intFams.includes(id) ? 'on' : ''}">${famDot(id)}${f.name}</button>`).join('');
+}
+$('famChips').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = b.dataset.fam, on = settings.intFams.includes(id);
+  if (on && settings.intFams.length === 1) { showToast('Zostaw włączoną choć jedną grupę'); return; }
+  settings.intFams = on ? settings.intFams.filter(x => x !== id) : [...settings.intFams, id];
+  save(KEY.settings, settings);
+  renderFamChips(); renderLegend();
+});
+
+/* ---------- Statystyki interwałów ---------- */
+function renderIntStats() {
+  const history = load(IKEY.history, []);
+  const allT = INTERVALS.reduce((a, iv) => a + (iTotals[iv.id]?.t || 0), 0);
+  const allC = INTERVALS.reduce((a, iv) => a + (iTotals[iv.id]?.c || 0), 0);
+  const tiles = [['Sesje', history.length], ['Odpowiedzi', allT], ['Celność', allT ? Math.round(allC / allT * 100) + '%' : '–'], ['Rekord', iBest]];
+  $('lifeTiles').innerHTML = tiles.map(([l, v]) => `<div class="stat"><div class="stat-label">${l}</div><div class="stat-value">${v}</div></div>`).join('');
+  renderChart(history);
+  $('hPer').textContent = 'Celność per interwał';
+  $('perString').innerHTML = INTERVALS.map(iv => {
+    const T = iTotals[iv.id] || { c: 0, t: 0 };
+    const pct = T.t ? Math.round(T.c / T.t * 100) : null;
+    return `<div class="int-row">
+      <div class="sym">${famDot(iv.fam, iv.ring)}${iv.sym}</div>
+      <div class="bar"><div style="width:${pct ?? 0}%;background:${INT_FAMS[iv.fam].color}"></div></div>
+      <div class="nm">${iv.name}</div>
+      <div class="string-val"><b>${pct == null ? '–' : pct + '%'}</b></div>
+    </div>`;
+  }).join('') + '<div class="chart-note">Cała historia (' + allT + ' odp.). Słabsze interwały losują się częściej.</div>';
+  $('hErr').style.display = 'none'; $('recentErrors').style.display = 'none';
+  renderHistoryList(history, iSession.id);
+}
+
+/* =====================================================================
+   Zakładki
+   ===================================================================== */
+const SCREENS = { train: 'trainScreen', intervals: 'intScreen', stats: 'statsScreen', settings: 'settingsScreen' };
+function switchTab(which) {
+  for (const [k, id] of Object.entries(SCREENS)) $(id).classList.toggle('hidden', k !== which);
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === which));
+  // zatrzymaj oba tryby — przerwane pytanie nie liczy się
+  clearTimer(); clearTimeout(q.autoId); q.answered = true;
+  iClearTimer(); clearTimeout(iq.autoId); iq.answered = true;
+  $('answerInput').blur();
+  if (which === 'train') nextQuestion();
+  if (which === 'intervals') { renderLegend(); iRenderStats(); iNext(); }
+  if (which === 'stats') renderStatsScreen();
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+
+/* =====================================================================
+   Ekran statystyk
+   ===================================================================== */
+function fmtDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' }) + ', ' +
+         d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+}
+
+let statsMode = 'notes';
+$('statsMode').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  statsMode = b.dataset.v;
+  $('statsMode').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  renderStatsScreen();
+});
+
+function renderStatsScreen() {
+  $('statsMode').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === statsMode));
+  if (statsMode === 'int') return renderIntStats();
+  $('hPer').textContent = 'Celność per struna';
+  $('hErr').style.display = ''; $('recentErrors').style.display = '';
+  const history = load(KEY.history, []);
+  const allT = STRINGS.reduce((a, s) => a + totals.perString[s].t, 0);
+  const allC = STRINGS.reduce((a, s) => a + totals.perString[s].c, 0);
+  const tiles = [
+    ['Sesje', history.length],
+    ['Odpowiedzi', allT],
+    ['Celność', allT ? Math.round(allC / allT * 100) + '%' : '–'],
+    ['Rekord', lifetimeBest],
+  ];
+  $('lifeTiles').innerHTML = tiles.map(([l, v]) =>
+    `<div class="stat"><div class="stat-label">${l}</div><div class="stat-value">${v}</div></div>`).join('');
+
+  renderChart(history);
+
+  // per struna
+  $('perString').innerHTML = STRINGS.map(s => {
+    const life = totals.perString[s], cur = session.perString[s];
+    const pct = life.t ? Math.round(life.c / life.t * 100) : null;
+    const curPct = cur.t ? Math.round(cur.c / cur.t * 100) + '%' : '–';
+    return `<div class="string-row">
+      <div class="string-name">${s}</div>
+      <div class="bar"><div style="width:${pct ?? 0}%"></div></div>
+      <div class="string-val"><b>${pct == null ? '–' : pct + '%'}</b> · dziś ${curPct}</div>
+    </div>`;
+  }).join('') + '<div class="chart-note">Pogrubione: cała historia (' + allT + ' odp.). Słabsze struny losują się częściej.</div>';
+
+  // ostatnie błędy
+  $('recentErrors').innerHTML = recentErrors.length
+    ? '<div class="err-list">' + recentErrors.slice(0, 12).map(e => {
+        const pc = pcAt(e.string, e.fret);
+        const given = e.given == null ? 'czas' : noteName(e.given, false);
+        return `<div class="err-chip">${e.string}${e.fret} = ${noteName(pc, false)} <span>(${given})</span></div>`;
+      }).join('') + '</div><div class="chart-note">W nawiasie Twoja odpowiedź. Te pozycje wracają częściej jako powtórki.</div>'
+    : '<div class="empty-msg">Brak błędów — albo jeszcze nie grałeś.</div>';
+
+  renderHistoryList(history, session.id);
+}
+
+function renderHistoryList(history, currentId) {
+  if (!history.length) { $('historyList').innerHTML = '<div class="empty-msg">Brak sesji — zagraj rundę!</div>'; return; }
+  $('historyList').innerHTML = history.slice(0, 50).map(s => {
+    const acc = s.total ? Math.round(s.score / s.total * 100) : 0;
+    const avg = s.timeSum && s.score ? (s.timeSum / s.score / 1000).toFixed(1).replace('.', ',') + ' s' : '';
+    return `<div class="history-row">
+      <div><div class="history-score">${s.score}/${s.total} <span>(${acc}%)</span></div>
+      <div class="history-date">${fmtDate(s.start)}${s.id === currentId ? ' · bieżąca' : ''}</div></div>
+      <div class="history-meta">seria ${s.bestStreak}${avg ? '<br>śr. ' + avg : ''}</div>
+    </div>`;
+  }).join('');
+}
+
+/* Wykres liniowy celności (jedna seria, oś 0–100%, dotknij punktu → podpowiedź). */
+function renderChart(history) {
+  const el = $('chart');
+  const pts = history.filter(s => s.total >= 5).slice(0, 30).reverse();
+  if (pts.length < 2) {
+    el.innerHTML = '<div class="empty-msg">Wykres pojawi się po 2 sesjach (min. 5 odpowiedzi każda).</div>';
+    return;
+  }
+  const W = 320, H = 160, L = 30, R = 8, T = 22, B = 20;
+  const x = i => L + (pts.length === 1 ? 0 : i * (W - L - R) / (pts.length - 1));
+  const y = v => T + (100 - v) * (H - T - B) / 100;
+  const accs = pts.map(s => Math.round(s.score / s.total * 100));
+  const line = accs.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+  const area = line + ` L${x(pts.length - 1).toFixed(1)} ${y(0)} L${x(0)} ${y(0)} Z`;
+  const grid = [0, 50, 100].map(v =>
+    `<line class="chart-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>` +
+    `<text class="chart-axis" x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${v}%</text>`).join('');
+  const showDots = pts.length <= 15;
+  const dots = showDots ? accs.map((v, i) => `<circle class="chart-dot" cx="${x(i)}" cy="${y(v)}" r="4"/>`).join('') : '';
+  const lastI = accs.length - 1;
+  el.innerHTML = `<div class="chart-wrap">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Celność w ostatnich ${pts.length} sesjach">
+      ${grid}
+      <path class="chart-area" d="${area}"/>
+      <path class="chart-line" d="${line}"/>
+      ${dots}
+      <circle class="chart-dot" cx="${x(lastI)}" cy="${y(accs[lastI])}" r="4"/>
+      <text class="chart-axis" x="${x(0)}" y="${H - 4}">${fmtDate(pts[0].start).split(',')[0]}</text>
+      <text class="chart-axis" x="${x(lastI)}" y="${H - 4}" text-anchor="end">${fmtDate(pts[lastI].start).split(',')[0]}</text>
+      <line class="chart-cross" id="chartCross" y1="${T}" y2="${y(0)}" style="display:none"/>
+      <circle class="chart-dot" id="chartFocus" r="5" style="display:none"/>
+      <rect x="0" y="0" width="${W}" height="${H}" fill="transparent" id="chartHit"/>
+    </svg>
+    <div class="chart-tip" id="chartTip"></div>
+  </div>
+  <div class="chart-note">Ostatnia sesja: <b>${accs[lastI]}%</b>${pts.length > 1 ? ' · średnio ' + Math.round(accs.reduce((a, b) => a + b, 0) / accs.length) + '%' : ''} (ostatnie ${pts.length} sesji)</div>`;
+
+  const svg = el.querySelector('svg'), tip = $('chartTip'), cross = $('chartCross'), focus = $('chartFocus');
+  function show(evt) {
+    const r = svg.getBoundingClientRect();
+    const vx = (evt.clientX - r.left) / r.width * W;
+    let i = Math.round((vx - L) / ((W - L - R) / (pts.length - 1)));
+    i = Math.max(0, Math.min(pts.length - 1, i));
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.style.display = '';
+    focus.setAttribute('cx', x(i)); focus.setAttribute('cy', y(accs[i])); focus.style.display = '';
+    const s = pts[i];
+    tip.textContent = `${fmtDate(s.start)} · ${accs[i]}% (${s.score}/${s.total})`;
+    tip.style.display = 'block';
+    const px = x(i) / W * r.width;
+    tip.style.left = Math.max(70, Math.min(r.width - 70, px)) + 'px';
+    tip.style.top = '-8px';
+  }
+  function hide() { tip.style.display = 'none'; cross.style.display = 'none'; focus.style.display = 'none'; }
+  svg.addEventListener('pointerdown', show);
+  svg.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) show(e); });
+  svg.addEventListener('pointerleave', hide);
+  svg.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') setTimeout(hide, 1500); });
+}
+
+/* =====================================================================
+   Ustawienia
+   ===================================================================== */
+function renderSettings() {
+  document.querySelectorAll('.seg[data-setting]').forEach(seg => {
+    const key = seg.dataset.setting;
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(settings[key]) === b.dataset.v));
+  });
+}
+document.querySelectorAll('.seg[data-setting]').forEach(seg => {
+  seg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const key = seg.dataset.setting;
+    settings[key] = ['timeLimit', 'maxFret', 'autoNext', 'vibrate', 'intHint', 'sound'].includes(key) ? Number(b.dataset.v) : b.dataset.v;
+    save(KEY.settings, settings);
+    renderSettings();
+    if (key === 'notation') { buildNoteButtons(); iBuildButtons(); }
+    if (key === 'intHint') applyHintSetting();
+    if ((key === 'timbre' || key === 'sound') && settings.sound && settings.timbre === 'piano') loadPiano();
+    if (key === 'view' || key === 'maxFret' || key === 'neckStyle') applyView();
+  });
+});
+$('resetBtn').addEventListener('click', () => {
+  if (!confirm('Usunąć całą historię, statystyki i rekord? Tego nie da się cofnąć.')) return;
+  [KEY.history, KEY.totals, KEY.best, KEY.errors, IKEY.history, IKEY.totals, IKEY.best].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+  totals = { perString: emptyPerString() }; lifetimeBest = 0; recentErrors = [];
+  iTotals = {}; iBest = 0; iSession = newISession(); iRenderStats();
+  session = newSession();
+  renderStats();
+  showToast('Wyczyszczono');
+});
+
+/* =====================================================================
+   Start
+   ===================================================================== */
+buildNoteButtons();
+iBuildButtons();
+renderFamChips();
+renderLegend();
+applyHintSetting();
+iRenderStats();
+renderSettings();
+applyView();
+renderStats();
+nextQuestion();
+
+/* =====================================================================
+   Wersja i aktualizacje
+   ===================================================================== */
+const APP_VERSION = 15; // ta sama liczba co VERSION w service-worker.js
+$('appVersion').textContent = APP_VERSION;
+
+function askVersion(worker) {
+  return new Promise(resolve => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = e => resolve(e.data);
+    worker.postMessage('version', [ch.port2]);
+    setTimeout(() => resolve(null), 1500);
+  });
+}
+let updWorker = null, updDismissed = false;
+async function offerUpdate(worker, force) {
+  if (!worker || (updDismissed && !force)) return;
+  updWorker = worker;
+  const info = await askVersion(worker);
+  $('utTitle').textContent = info ? `Dostępna wersja ${info.version}` : 'Dostępna nowa wersja';
+  $('utNotes').textContent = (info && info.notes ? info.notes + ' ' : '') + `Masz wersję ${APP_VERSION}. Aktualizacja zajmie chwilę, postęp zostaje zapisany.`;
+  $('updStatus').textContent = info ? `Wersja ${info.version} jest gotowa do instalacji.` : 'Nowa wersja jest gotowa do instalacji.';
+  $('updToast').classList.remove('hidden');
+}
+$('utLater').addEventListener('click', () => { updDismissed = true; $('updToast').classList.add('hidden'); });
+$('utGo').addEventListener('click', () => {
+  $('utGo').disabled = true; $('utGo').textContent = 'Aktualizuję…';
+  if (updWorker) updWorker.postMessage('skipWaiting');
+  setTimeout(() => location.reload(), 4000); // awaryjnie, gdyby przejęcie się opóźniło
+});
+
+if ('serviceWorker' in navigator) {
+  // Gdy nowa wersja przejmie stronę (po „Aktualizuj”), przeładowujemy ją.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    persistSession();
+    location.reload();
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js').then(reg => {
+      const watch = (w, force) => {
+        if (!w) return;
+        const ready = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offerUpdate(w, force); };
+        if (w.state === 'installed') ready(); else w.addEventListener('statechange', ready);
+      };
+      watch(reg.waiting || reg.installing);
+      reg.addEventListener('updatefound', () => watch(reg.installing));
+      // przy każdym powrocie do appki sprawdzamy, czy jest nowa wersja
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+
+      $('checkUpdBtn').addEventListener('click', async () => {
+        const btn = $('checkUpdBtn');
+        if (reg.waiting) return offerUpdate(reg.waiting, true);
+        btn.disabled = true; $('updStatus').textContent = 'Sprawdzam…';
+        try {
+          await reg.update();
+          const w = reg.installing || reg.waiting;
+          if (w) { $('updStatus').textContent = 'Pobieram nową wersję…'; watch(w, true); }
+          else $('updStatus').textContent = 'Masz najnowszą wersję.';
+        } catch (e) {
+          $('updStatus').textContent = 'Brak połączenia — spróbuj później.';
+        }
+        btn.disabled = false;
+      });
+    }).catch(() => {});
+  });
+} else {
+  $('checkUpdBtn').hidden = true;
+}
+</script>
+</body>
+</html>
